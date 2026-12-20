@@ -14,10 +14,16 @@ Metadata, role addresses and profile context are collected before boilerplate re
 
 The model receives untrusted text and returns claims with quotes. Source URLs and normalized quotes must match evidence. Names and roles must occur in their quotes. Inferred audience segments are flagged. Email purposes derive from mailbox names. A plan selects an index from deterministic queries for missing fields. A repeated query, no new text, disabled provider or depleted budget stops research. Search snippets are evidence, and ranking adds no points.
 
-Identity comparisons use normalized names and role aliases, RapidFuzz token set similarity (25%), employer (40%), role (20%), location (10%) and industry (5%). Missing attributes earn zero. An explicit full name, role and affiliation are required at the default 0.85 threshold. The extraction model can flag conflicting profile sources. A single associated official biography takes precedence. Ties remain ambiguous. Snippet co-occurrence can be misleading, especially with historical roles.
+Identity comparisons use normalized names and role aliases, RapidFuzz token set similarity (25%), employer (40%) and role (20%). These sum to 0.85. Headquarters is a company field. Missing headquarters triggers a Tavily query within the shared domain search budget. A source-backed headquarters claim is required, and personal locations are excluded. Missing attributes earn zero. An explicit full name, role and affiliation are required at the default 0.85 threshold. The extraction model can flag conflicting profile sources. A single associated official biography takes precedence. Ties remain ambiguous. Snippet co-occurrence can be misleading, especially with historical roles.
 
 Confidence sums binary supported overview, audience, contacts and leadership components, the verified fraction of leadership, and the official fraction of unique supporting URLs using README weights. This source-quality proxy does not independently adjudicate every contradiction. Both scores are engineering heuristics, not calibrated probabilities.
 
 ## Persistence
 
 Workers return indexed records. One consumer orders completed records, validates the whole batch, writes a sibling temporary file and calls os.replace. Intermediate checkpoints count only finished statuses while total_domains remains the requested size. Separate CLI processes should use separate output paths. Error records avoid raw exception strings to protect secrets.
+
+### Leadership search and verification
+
+Before searching, the resolver checks named profile links from rendered company pages. When research is needed and there is no founder, a founder question runs first. Named founder profile searches precede other unresolved people, with a broader founder account query as a fallback within the configured budget. Profile-only queries use deterministic verification without another extraction call.
+
+Tavily sometimes returns a URL as the title. The resolver reads the profile owner from the heading, excludes activity posts and checks the headline or present experience against the known company and role. Common corporate suffixes are removed for comparison. A surname initial needs both an exact full-name slug and a present experience entry. Profiles with equally plausible matches remain ambiguous. A verified match reflects the available public evidence at search time. Search snippets can lag employment changes.

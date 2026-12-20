@@ -8,6 +8,6 @@ def test_confidence():
     validate(r)
     assert confidence(r) == 0 and "leadership" in r.missing_fields
     r.company_overview = "One. Two."
-    r.company_overview_source_url = "https://example.org/"
+    r.source_urls.company_overview = "https://example.org/"
     validate(r)
     assert confidence(r) == 0.35 and r.status == "partial"

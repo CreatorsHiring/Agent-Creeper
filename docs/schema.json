@@ -1,12 +1,32 @@
 {
   "$defs": {
+    "Audience": {
+      "additionalProperties": false,
+      "properties": {
+        "audience": {
+          "minLength": 1,
+          "title": "Audience",
+          "type": "string"
+        },
+        "evidence_type": {
+          "enum": [
+            "explicit",
+            "inferred"
+          ],
+          "title": "Evidence Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "audience",
+        "evidence_type"
+      ],
+      "title": "Audience",
+      "type": "object"
+    },
     "Company": {
       "additionalProperties": false,
       "properties": {
-        "domain": {
-          "title": "Domain",
-          "type": "string"
-        },
         "company_name": {
           "anyOf": [
             {
@@ -19,15 +39,18 @@
           "default": null,
           "title": "Company Name"
         },
-        "status": {
-          "default": "failed",
-          "enum": [
-            "failed",
-            "partial",
-            "success"
+        "company_headquarters": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
           ],
-          "title": "Status",
-          "type": "string"
+          "default": null,
+          "title": "Company Headquarters"
         },
         "company_overview": {
           "anyOf": [
@@ -41,41 +64,36 @@
           "default": null,
           "title": "Company Overview"
         },
-        "company_overview_source_url": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Company Overview Source Url"
-        },
         "target_audience": {
           "default": [],
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/Audience"
           },
           "title": "Target Audience",
           "type": "array"
         },
-        "target_audience_source_urls": {
-          "default": [],
-          "items": {
-            "type": "string"
-          },
-          "title": "Target Audience Source Urls",
-          "type": "array"
+        "source_urls": {
+          "$ref": "#/$defs/CompanySources",
+          "default": {
+            "company_name": null,
+            "company_headquarters": null,
+            "company_overview": null,
+            "target_audience": {}
+          }
         },
-        "inferred_audience": {
-          "default": [],
-          "items": {
-            "type": "string"
-          },
-          "title": "Inferred Audience",
-          "type": "array"
+        "domain": {
+          "title": "Domain",
+          "type": "string"
+        },
+        "status": {
+          "default": "failed",
+          "enum": [
+            "failed",
+            "partial",
+            "success"
+          ],
+          "title": "Status",
+          "type": "string"
         },
         "contact_points": {
           "default": [],
@@ -148,6 +166,64 @@
       "title": "Company",
       "type": "object"
     },
+    "CompanySources": {
+      "additionalProperties": false,
+      "properties": {
+        "company_name": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Company Name"
+        },
+        "company_headquarters": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Company Headquarters"
+        },
+        "company_overview": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Company Overview"
+        },
+        "target_audience": {
+          "additionalProperties": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "default": {},
+          "propertyNames": {
+            "minLength": 1
+          },
+          "title": "Target Audience",
+          "type": "object"
+        }
+      },
+      "title": "CompanySources",
+      "type": "object"
+    },
     "Contact": {
       "additionalProperties": false,
       "properties": {
@@ -214,16 +290,6 @@
     "Member": {
       "additionalProperties": false,
       "properties": {
-        "source_url": {
-          "minLength": 1,
-          "title": "Source Url",
-          "type": "string"
-        },
-        "quote": {
-          "minLength": 1,
-          "title": "Quote",
-          "type": "string"
-        },
         "name": {
           "minLength": 1,
           "title": "Name",
@@ -233,30 +299,6 @@
           "minLength": 1,
           "title": "Role",
           "type": "string"
-        },
-        "location": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Location"
-        },
-        "industry": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Industry"
         },
         "linkedin_url": {
           "anyOf": [
@@ -270,6 +312,11 @@
           "default": null,
           "title": "Linkedin Url"
         },
+        "source_url": {
+          "minLength": 1,
+          "title": "Source Url",
+          "type": "string"
+        },
         "linkedin_verification": {
           "$ref": "#/$defs/Verification",
           "default": {
@@ -280,10 +327,9 @@
         }
       },
       "required": [
-        "source_url",
-        "quote",
         "name",
-        "role"
+        "role",
+        "source_url"
       ],
       "title": "Member",
       "type": "object"

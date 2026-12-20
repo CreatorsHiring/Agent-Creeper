@@ -2,11 +2,12 @@ import asyncio
 
 from ..schemas import Schema
 from ..services.confidence import confidence
-from ..services.entity_resolver import resolve
-from ..services.extractor import contacts, extract
+from ..services.entity_resolver import brand, resolve
+from ..services.extractor import add_founder_lists, contacts, extract, headquarters
 from ..services.validator import validate
 from ..tools.crawler import crawl
 from ..tools.preprocessor import context, preprocess, tokens
+from .router import needs_roster
 from .state import AgentState
 
 
@@ -48,13 +49,26 @@ class Nodes:
         docs = s["external"] + s["evidence"]
         r.sources = list(dict.fromkeys(d.url for d in docs))
         contacts(r, docs)
+        headquarters(r, docs)
+        if s["queries"] and s["queries"][-1].startswith("site:linkedin.com/in/"):
+            return {"result": r}
         if docs and self.llm.available:
             try:
-                await extract(r, docs, self.llm, self.cfg)
+                # Limit founder follow-ups to the new evidence once core fields exist.
+                founder_lookup = s["queries"] and s["queries"][-1].startswith(
+                    "Who are the founders"
+                )
+                await extract(
+                    r,
+                    s["external"] if founder_lookup and r.company_overview else docs,
+                    self.llm,
+                    self.cfg,
+                )
             except Exception as e:
                 r.error("extraction", e)
         elif docs and not r.metrics.llm_calls:
             r.error("llm_unavailable", RuntimeError())
+        add_founder_lists(r, s["evidence"])
         return {"result": r}
 
     def entity_resolution_node(self, s: AgentState):
@@ -79,23 +93,41 @@ class Nodes:
             "company_overview": prefix + "company about product",
             "target_audience": prefix + "customers pricing solutions",
             "contact_points": prefix + "contact support email",
-            "leadership": r.domain + " founders CEO investor announcement",
+            "leadership": (r.company_name or r.domain)
+            + " "
+            + r.domain
+            + " founders CEO co-founder funding announcement",
         }
         queries = [
             options[k]
             for k in r.missing_fields
             if k in options and (self.llm.available or k == "contact_points")
         ]
-        for p in r.leadership:
-            if not p.linkedin_url:
-                queries.append(
-                    f"site:linkedin.com/in/ {p.name} {r.company_name or r.domain} {p.role}"
-                )
-                if p.linkedin_verification.status == "ambiguous":
-                    queries.append(
-                        f"site:linkedin.com/in/ {p.name} {r.domain} {p.role} biography"
-                    )
-        queries = [q for q in dict.fromkeys(queries) if q not in s["queries"]]
+        company = brand(r)
+        hq_query = f'"{company}" {r.domain} company headquarters location city country'
+        if "company_headquarters" in r.missing_fields and hq_query not in s["queries"]:
+            return {"query": hq_query}
+        founders = [p for p in r.leadership if "founder" in p.role.lower()]
+        founder_query = (
+            f"Who are the founders of {company} ({r.domain})? founders and current CEO"
+        )
+        if needs_roster(s) and self.llm.available and founder_query not in s["queries"]:
+            return {"query": founder_query}
+        unresolved = [p for p in r.leadership if not p.linkedin_url]
+        unresolved.sort(key=lambda p: p not in founders)
+        profiles = [
+            f"site:linkedin.com/in/ {p.name} {company} {'founder' if p in founders else p.role}"
+            for p in unresolved
+        ]
+        if unresolved:
+            profiles.append(
+                f"site:linkedin.com/in/ LinkedIn accounts of the founders of {company} {r.domain}"
+            )
+        if not any(key in r.missing_fields for key in options):
+            return {"query": next((q for q in profiles if q not in s["queries"]), "")}
+        queries = [
+            q for q in dict.fromkeys(queries + profiles) if q not in s["queries"]
+        ]
         index = 0
         if (
             len(queries) > 1
@@ -119,8 +151,8 @@ class Nodes:
         q = s["query"]
         try:
             docs = await self.search.run(q, r)
-            seen = {d.text for d in s["external"] + s["evidence"]}
-            new = [d for d in docs if d.text not in seen]
+            seen = {(d.url, d.text) for d in s["external"] + s["evidence"]}
+            new = [d for d in docs if (d.url, d.text) not in seen]
             return {
                 "external": new + s["external"],
                 "queries": s["queries"] + [q],

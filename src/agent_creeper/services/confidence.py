@@ -6,8 +6,8 @@ def confidence(r):
         filter(
             None,
             [
-                r.company_overview_source_url,
-                *r.target_audience_source_urls,
+                r.source_urls.company_overview,
+                *r.source_urls.target_audience.values(),
                 *[p.source_url for p in r.contact_points + r.leadership],
             ],
         )
@@ -17,8 +17,8 @@ def confidence(r):
         1, len(r.leadership)
     )
     return round(
-        0.25 * bool(r.company_overview and r.company_overview_source_url)
-        + 0.2 * bool(r.target_audience and r.target_audience_source_urls)
+        0.25 * bool(r.company_overview and r.source_urls.company_overview)
+        + 0.2 * bool(r.target_audience)
         + 0.15 * bool(r.contact_points)
         + 0.2 * bool(r.leadership)
         + 0.1 * verified

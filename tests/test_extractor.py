@@ -41,3 +41,39 @@ async def test_budget(monkeypatch):
     with pytest.raises(RuntimeError):
         await llm.generate("a", "b")
     assert llm.metrics.input_tokens == 5 and llm.metrics.llm_calls == 1
+
+
+def test_founder_verb_does_not_imply_executive_position():
+    from agent_creeper.schemas import Person
+    from agent_creeper.services.extractor import supported_role
+
+    person = Person(
+        name="Ada Doe",
+        role="Co-founder",
+        quote="Ada Doe co-founded Example.",
+        source_url="https://example.org/",
+    )
+    assert supported_role(person)
+    person.role = "Co-founder and CEO"
+    assert not supported_role(person)
+
+
+def test_headquarters_prefers_official_company_statement():
+    from agent_creeper.schemas import Evidence
+    from agent_creeper.services.extractor import headquarters
+
+    result = Company(domain="example.org")
+    headquarters(
+        result,
+        [
+            Evidence(
+                url="https://directory.com/", text="Example is headquartered in Paris."
+            ),
+            Evidence(
+                url="https://example.org/",
+                text="Example is headquartered in San Francisco and has an office in Berlin.",
+            ),
+        ],
+    )
+    assert result.company_headquarters == "San Francisco"
+    assert result.source_urls.company_headquarters == "https://example.org/"

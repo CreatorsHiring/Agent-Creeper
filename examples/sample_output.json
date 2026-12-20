@@ -11,14 +11,18 @@
   },
   "companies": [
     {
-      "domain": "example.org",
       "company_name": null,
-      "status": "failed",
+      "company_headquarters": null,
       "company_overview": null,
-      "company_overview_source_url": null,
       "target_audience": [],
-      "target_audience_source_urls": [],
-      "inferred_audience": [],
+      "source_urls": {
+        "company_name": null,
+        "company_headquarters": null,
+        "company_overview": null,
+        "target_audience": {}
+      },
+      "domain": "example.org",
+      "status": "failed",
       "contact_points": [],
       "leadership": [],
       "data_confidence_score": 0.0,
@@ -28,7 +32,8 @@
         "company_overview",
         "target_audience",
         "contact_points",
-        "leadership"
+        "leadership",
+        "company_headquarters"
       ],
       "metrics": {
         "pages_attempted": 0,

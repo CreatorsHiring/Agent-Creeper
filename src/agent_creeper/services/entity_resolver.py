@@ -23,40 +23,102 @@ def matches(value, text):
     return bool(value and f" {norm(value)} " in f" {norm(text)} ")
 
 
+def profile_lines(doc, name):
+    """Read the profile owner's headline and present positions, excluding activity."""
+    body = doc.text.removeprefix(doc.title).strip()
+    heading = re.match(r"^# +([^\n]+)", body)
+    owner = heading[1] if heading else re.split(r"\s+[-|\u2013\u2014]\s+", doc.title)[0]
+    parts = norm(name).split()
+    slug = urlsplit(doc.url).path.rstrip("/").split("/")[-1].lower().replace("-", "")
+    abbreviated = (
+        len(parts) == 2
+        and norm(owner) == parts[0] + " " + parts[1][0]
+        and slug == "".join(parts)
+    )
+    if norm(owner) != norm(name) and not abbreviated:
+        return []
+    lines = []
+    if not heading and not doc.title.startswith("http"):
+        lines.append(doc.title)
+    section = ""
+    for line in body.splitlines():
+        if line.startswith("## "):
+            section = norm(line)
+        elif section == "experience" and re.search(
+            r"\b(present|current|now)\b", line, re.I
+        ):
+            lines.append(line)
+        elif not section and (
+            line.startswith(("Headline:", "Current role:"))
+            or not heading
+            and line.startswith(name)
+        ):
+            lines.append(line)
+    if abbreviated:
+        lines = [
+            line
+            for line in lines
+            if re.search(r"\b(present|current|now)\b", line, re.I)
+            and line.startswith("-")
+        ]
+    return [name + " " + line for line in lines] or [name]
+
+
+def role_match(role, text):
+    return matches(role, text) or any(
+        matches(key, role) and matches(key, text)
+        for key in ("founder", "ceo", "cto", "coo")
+    )
+
+
+def brand(result):
+    name = result.company_name or result.domain.split(".")[0]
+    return re.sub(
+        r"(?i),?\s+(?:incorporated|inc|ltd|limited|llc|corp|corporation|gmbh|plc)\.?$",
+        "",
+        name,
+    )
+
+
 def resolve(result, docs, threshold, conflicts=()):
     for member in result.leadership:
         scores = {}
         direct = set()
-        company = result.company_name or result.domain.split(".")[0]
-        for d in docs:
+        company = brand(result)
+        for d in sorted(docs, key=lambda d: not official(d.url, result.domain)):
             candidates = {}
             if official(d.url, result.domain) and d.status == 200:
                 candidates.update(d.profiles)
             if official(d.url, "linkedin.com") and re.fullmatch(
                 "/in/[^/]+/?", urlsplit(d.url).path
             ):
-                candidates[d.url.split("?")[0].rstrip("/")] = d.text
+                profile = d.url.split("?")[0].rstrip("/")
+                lines = profile_lines(d, member.name)
+                if not lines:
+                    continue
+                candidates[profile] = max(
+                    lines,
+                    key=lambda line: (
+                        matches(company, line),
+                        role_match(member.role, line),
+                    ),
+                )
             for url, text in candidates.items():
                 named = matches(member.name, text) and len(member.name.split()) >= 2
                 first_party = (
                     d.status == 200
                     and named
-                    and d.url == member.source_url
-                    and matches(member.role, text)
+                    and official(d.url, result.domain)
+                    and role_match(member.role, text)
                 )
                 if first_party:
                     direct.add(url)
                 company_ok = first_party or matches(company, text)
-                role_ok = matches(member.role, text)
+                role_ok = role_match(member.role, text)
                 score = (
                     0.25 * token_set_ratio(norm(member.name), norm(text)) / 100
                     + 0.4 * company_ok
                     + 0.2 * role_ok
-                )
-                score += sum(
-                    w
-                    for attr, w in [(member.location, 0.1), (member.industry, 0.05)]
-                    if matches(attr, member.quote) and matches(attr, text)
                 )
                 valid = (
                     named
@@ -64,10 +126,14 @@ def resolve(result, docs, threshold, conflicts=()):
                     and company_ok
                     and role_ok
                     and not re.search(
-                        r"\b(former|previously|ex-|left)\b", text, re.IGNORECASE
+                        r"\b(former|previously|ex-|left|retired|past)\b",
+                        text,
+                        re.IGNORECASE,
                     )
                 )
                 if url in direct and not first_party:
+                    continue
+                if not first_party and url in scores and scores[url][1] and not valid:
                     continue
                 scores[url] = (round(score, 4), valid, d.url)
         plausible = [u for u, (s, ok, _) in scores.items() if ok and s >= threshold]
@@ -87,6 +153,13 @@ def resolve(result, docs, threshold, conflicts=()):
             if chosen
             else max((v[0] for v in scores.values()), default=None),
             source_urls=list(
-                dict.fromkeys([member.source_url] + [v[2] for v in scores.values()])
+                dict.fromkeys(
+                    [member.source_url]
+                    + (
+                        [scores[chosen][2]]
+                        if chosen
+                        else [v[2] for v in scores.values()]
+                    )
+                )
             ),
         )

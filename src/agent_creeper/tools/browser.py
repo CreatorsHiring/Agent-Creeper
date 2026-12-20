@@ -106,16 +106,19 @@ class Browser:
 
     async def route(self, route):
         req = route.request
+        if req.method != "GET" or req.resource_type in (
+            "media",
+            "image",
+            "font",
+            "stylesheet",
+            "document",
+        ):
+            return await route.abort()
         try:
-            if req.method != "GET" or req.resource_type in (
-                "media",
-                "image",
-                "font",
-                "stylesheet",
-                "document",
-            ):
-                return await route.abort()
             status, h, b = await self.get(req.url)
+        except Exception:
+            return await route.abort()
+        else:
             if 300 <= status < 400:
                 return await route.abort()
             await route.fulfill(
@@ -132,8 +135,6 @@ class Browser:
                     )
                 },
             )
-        except Exception:
-            await route.abort()
 
     @retry(
         stop=stop_after_attempt(2),

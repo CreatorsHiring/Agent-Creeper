@@ -55,6 +55,11 @@ def preprocess(url: str, html: str, status: int, host: str) -> Evidence:
                 and len(container.select('a[href*="linkedin.com/in/"]')) == 1
                 else ""
             )
+    headquarters = [
+        line
+        for line in soup.get_text("\n", strip=True).splitlines()
+        if re.search(r"(?i)\b(?:headquarters?|headquartered|HQ)\b", line)
+    ]
     public = emails(soup.get_text(" ", strip=True) + " " + " ".join(mail), host)
     for node in soup.select(
         'nav,footer,[role=navigation],[id*="cookie" i],[class*="cookie-banner" i]'
@@ -71,6 +76,14 @@ def preprocess(url: str, html: str, status: int, host: str) -> Evidence:
         [
             title,
             meta.get("content", "") if meta else "",
+            *(
+                img["alt"].strip()
+                for img in soup.select("img[alt]")
+                if re.search(
+                    r"(?i)\b(?:founders?|leadership|executives?)\b", img["alt"]
+                )
+            ),
+            *headquarters,
             body,
             *profiles.values(),
             *public,
@@ -99,7 +112,7 @@ def context(docs: list[Evidence], cfg) -> str:
             doc.text.splitlines(),
             key=lambda s: (
                 not re.search(
-                    r"(?i)founder|chief|CEO|customer|platform|product|team|developer|@|^#",
+                    r"(?i)headquarter|\bHQ\b|founder|chief|CEO|customer|platform|product|team|developer|@|^#",
                     s,
                 )
             ),

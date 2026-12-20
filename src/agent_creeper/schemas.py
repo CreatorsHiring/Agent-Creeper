@@ -33,16 +33,20 @@ class Fact(Claim):
 class Person(Claim):
     name: Text
     role: Text
-    location: str | None = None
-    industry: str | None = None
 
 
 class Extraction(Schema):
     conflicting_profiles: list[str] = []
     company_name: Fact | None
+    company_headquarters: Fact | None = None
     company_overview: Fact | None
     target_audience: list[Fact]
     leadership: list[Person]
+
+
+class Audience(Schema):
+    audience: Text
+    evidence_type: Literal["explicit", "inferred"]
 
 
 class Contact(Schema):
@@ -57,8 +61,12 @@ class Verification(Schema):
     source_urls: list[str] = []
 
 
-class Member(Person):
+class Member(Schema):
+    name: Text
+    role: Text
     linkedin_url: str | None = None
+    source_url: Text
+    quote: str = Field(default="", exclude=True, repr=False)
     linkedin_verification: Verification = Verification()
 
 
@@ -84,15 +92,21 @@ class Metrics(Schema):
     models_used: list[str] = []
 
 
+class CompanySources(Schema):
+    company_name: Text | None = None
+    company_headquarters: Text | None = None
+    company_overview: Text | None = None
+    target_audience: dict[Text, Text] = {}
+
+
 class Company(Schema):
-    domain: str
     company_name: str | None = None
-    status: Literal["failed", "partial", "success"] = "failed"
+    company_headquarters: Text | None = None
     company_overview: str | None = None
-    company_overview_source_url: str | None = None
-    target_audience: list[str] = []
-    target_audience_source_urls: list[str] = []
-    inferred_audience: list[str] = []
+    target_audience: list[Audience] = []
+    source_urls: CompanySources = CompanySources()
+    domain: str
+    status: Literal["failed", "partial", "success"] = "failed"
     contact_points: list[Contact] = []
     leadership: list[Member] = []
     data_confidence_score: Score = 0

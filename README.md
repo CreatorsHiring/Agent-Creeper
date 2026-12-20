@@ -79,7 +79,11 @@ uv run agent-creeper --input examples/domains.json --max-pages 2 --max-searches 
 | supabase.com | 2 | 0 | failed |
 | vapi.ai | 2 | 1 | partial |
 
-The credentialed assessment remains outstanding. The Supabase failure describes missing intelligence despite successful navigation.
+The Supabase failure above describes missing intelligence despite successful navigation in the keyless smoke test.
+
+### Credentialed assessment
+
+The full rerun used Gemini and Tavily and took 73.25 seconds. After revalidating the saved records with the official role-attribution fallback for Postman's name, all three met the core success criteria. Each domain returned eight pages. The run used 15 model calls and seven searches. No LinkedIn URL passed verification. Supabase leadership was limited to its general counsel. These observations describe one batch and exclude the earlier diagnostic run.
 
 ## Limits and next improvements
 
