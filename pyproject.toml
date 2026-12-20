@@ -13,6 +13,7 @@ dependencies = [
     "litellm>=1.114.2",
     "playwright>=1.66.1",
     "pydantic>=2.14.4",
+    "pysocks>=1.7.1",
     "python-dotenv>=1.2.4",
     "rapidfuzz>=4.0.1",
     "tavily-python>=0.8.5",

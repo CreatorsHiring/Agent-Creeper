@@ -22,6 +22,9 @@ def needs_roster(state):
 
 def route(state, cfg, search):
     r = state["result"]
+    # One base pass plus bounded follow-ups proportional to gaps and team size.
+    gaps = len(set(r.missing_fields) - {"leadership.linkedin_url"})
+    allowance = min(cfg.max_search_requests, 3 + gaps + 3 * len(r.leadership))
     if (
         state.get("stop")
         or not search.client
@@ -32,7 +35,7 @@ def route(state, cfg, search):
                 and any("founder" in p.role.lower() for p in r.leadership)
             )
         )
-        or r.metrics.search_queries >= cfg.max_search_requests
+        or r.metrics.search_queries >= allowance
     ):
         return "finalize"
     return "search_planning"

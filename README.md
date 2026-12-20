@@ -28,7 +28,7 @@ uv run agent-creeper --domains supabase.com --model gemini/gemini-3.1-flash-lite
 uv run agent-creeper --domains example.org --max-pages 3 --max-searches 0 --log-level DEBUG
 ```
 
-Open the printed path, normally output/company_intelligence.json. Inspect metadata counts, then each company's status, evidence URLs, missing_fields and errors. A completed batch can include failed records. [Field guide](docs/output_schema.md) · [Illustrative failed record](examples/sample_output.json)
+Each run creates one file under `output/company_data_YYYYMMDD_HHMMSS.json` using local start time. Same-second collisions add `_1`, `_2`, and so on. All checkpoints for the run share that file. An explicit `--output` or active `OUTPUT_FILE` selects a fixed path and can overwrite it. Open the printed path. Inspect metadata counts, then each company's status, evidence URLs, missing_fields and errors. A completed batch can include failed records. [Field guide](docs/output_schema.md) · [Illustrative failed record](examples/sample_output.json)
 
 ## Architecture
 
@@ -53,7 +53,7 @@ Under src/agent_creeper, agent/ owns LangGraph routing, tools/ owns Playwright, 
 
 The crawler prioritizes discovered links and defers repeated categories. Only unresolved fields trigger research. A direct biography link can resolve an identity. Competing credible profiles stay null. Confidence weights overview, audience, contacts, leadership, verified profiles and official sources at 25/20/15/20/10/10 percent. See [architecture](docs/architecture.md) for the rules.
 
-Defaults allow two concurrent domains, 120 seconds each, eight page attempts, depth two, three searches and six model attempts per company. Tenacity bounds transient navigation retries. Evidence is deduplicated and budgeted at 2,500 estimated tokens per page and 12,000 per extraction. Provider usage and estimated list prices are separate from actual charges.
+Defaults allow two concurrent domains, 180 seconds each, eight page attempts, depth two, up to ten searches and eight model attempts per company. Tenacity bounds transient navigation retries. Evidence is deduplicated and budgeted at 2,500 estimated tokens per page and 12,000 per extraction. Provider usage and estimated list prices are separate from actual charges.
 
 ## Verification
 
@@ -88,3 +88,8 @@ The full rerun used Gemini and Tavily and took 73.25 seconds. After revalidating
 ## Limits and next improvements
 
 Public GET requests, resource filtering and short render waits can miss content loaded late or behind interactive controls. No login, CAPTCHA handling or access bypass is provided. Conservative email and identity filters reduce recall. Quotes establish provenance but cannot guarantee semantic entailment. Review conflicts before business use. Next steps include provider-specific token calibration, evaluation against hand-checked biographies and broader robots policy fixtures. [Development and test record](docs/phases.md)
+
+
+### Inspect identity decisions
+
+Set SAVE_RESEARCH_TRACE=true in .env to record query history, result titles and URLs, candidate evidence, score components and rejection reasons under output/traces/<batch stem>/<input position>.json. Traces are off by default and contain public professional information. Keep them private. The JSON result excludes trace data. Use --max-searches to set a smaller ceiling. The agent may spend fewer calls as evidence becomes complete.

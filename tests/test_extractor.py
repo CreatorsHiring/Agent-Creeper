@@ -77,3 +77,51 @@ def test_headquarters_prefers_official_company_statement():
     )
     assert result.company_headquarters == "San Francisco"
     assert result.source_urls.company_headquarters == "https://example.org/"
+
+
+def test_headquarters_dual_and_directory_labels():
+    from agent_creeper.schemas import Evidence
+    from agent_creeper.services.extractor import headquarters
+
+    result = Company(domain="example.org")
+    official = Evidence(
+        url="https://example.org/press",
+        text="Example has dual headquarters in London and Dublin, as well as offices in Paris.",
+    )
+    directory = Evidence(
+        url="https://directory.com/example",
+        title="Example",
+        text="Headquarters: London, England, United Kingdom",
+    )
+    headquarters(result, [directory, official])
+    assert result.company_headquarters == "London and Dublin"
+    assert result.source_urls.company_headquarters == official.url
+    result = Company(domain="example.org")
+    shorter = Evidence(
+        url="https://info.com/example", text="Example is headquartered in London."
+    )
+    headquarters(result, [shorter, directory])
+    assert result.company_headquarters == "London, England, United Kingdom"
+    assert result.source_urls.company_headquarters == directory.url
+
+
+def test_headquarters_unrelated_and_conflicting():
+    from agent_creeper.schemas import Evidence
+    from agent_creeper.services.extractor import headquarters
+
+    result = Company(domain="example.org")
+    unrelated = Evidence(
+        url="https://other.org/", title="Other", text="Headquarters: Paris"
+    )
+    headquarters(result, [unrelated])
+    assert result.company_headquarters is None
+    headquarters(
+        result,
+        [
+            Evidence(
+                url="https://directory.com/",
+                text="Example is headquartered in Paris. Example is headquartered in London.",
+            )
+        ],
+    )
+    assert result.company_headquarters is None

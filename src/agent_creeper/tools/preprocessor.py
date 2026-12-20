@@ -45,6 +45,15 @@ def preprocess(url: str, html: str, status: int, host: str) -> Evidence:
         if official(link, "linkedin.com") and re.fullmatch(
             "/in/[^/]+/?", urlsplit(link).path
         ):
+            # A link may wrap an entire biography card; its parent can be the full roster.
+            anchor = a.get_text(" ", strip=True)
+            if (
+                len(anchor.split()) >= 3
+                and len(anchor) < 240
+                and not re.search(r"(?i)\b(linkedin|profile|follow|view)\b", anchor)
+            ):
+                profiles[link.split("?")[0].rstrip("/")] = anchor
+                continue
             container = a.parent
             while len(container.get_text(strip=True)) < 5 and container.parent:
                 container = container.parent

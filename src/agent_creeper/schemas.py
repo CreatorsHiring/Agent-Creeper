@@ -105,6 +105,7 @@ class Company(Schema):
     company_overview: str | None = None
     target_audience: list[Audience] = []
     source_urls: CompanySources = CompanySources()
+    trace: list[dict] = Field(default_factory=list, exclude=True, repr=False)
     domain: str
     status: Literal["failed", "partial", "success"] = "failed"
     contact_points: list[Contact] = []

@@ -225,7 +225,11 @@ async def test_headquarters_fallback(monkeypatch):
     validate(r)
     assert r.company_headquarters is None
     q = (await n.search_planning_node({"result": r, "queries": []}))["query"]
-    assert "headquarters" in q and r.domain in q
+    assert "headquarters" in q and q.startswith("site:" + r.domain)
+    fallback = (await n.search_planning_node({"result": r, "queries": [q]}))["query"]
+    assert "company headquarters location" in fallback and not fallback.startswith(
+        "site:"
+    )
     doc = Evidence(
         url="https://directory.org/example", text="Example is headquartered in Paris."
     )

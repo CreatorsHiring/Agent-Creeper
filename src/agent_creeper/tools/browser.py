@@ -1,4 +1,5 @@
 import asyncio
+import re
 import socket
 import time
 from contextlib import asynccontextmanager
@@ -6,8 +7,9 @@ from http.client import HTTPConnection, HTTPSConnection
 from urllib.parse import urljoin, urlsplit
 from urllib.robotparser import RobotFileParser
 
+from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import TimeoutError as BrowserTimeout
-from playwright.async_api import async_playwright
+from playwright.async_api import async_playwright, expect
 from tenacity import (
     retry,
     retry_if_exception_type,
@@ -105,6 +107,16 @@ class Browser:
         return status, headers, body
 
     async def route(self, route):
+        try:
+            await self._resource(route)
+        except PlaywrightError as exc:
+            # The page may close while a pinned subresource request is in flight.
+            if "Route is already handled" not in str(
+                exc
+            ) and "has been closed" not in str(exc):
+                raise
+
+    async def _resource(self, route):
         req = route.request
         if req.method != "GET" or req.resource_type in (
             "media",
@@ -188,13 +200,14 @@ class Browser:
                     wait_until="commit",
                     timeout=self.cfg.request_timeout_ms,
                 )
-                await page.wait_for_function(
-                    "document.body && document.body.innerText.trim().length > 15",
-                    timeout=min(5000, self.cfg.request_timeout_ms),
-                )
-                await page.evaluate(
-                    "() => new Promise(resolve => requestAnimationFrame(() => resolve(true)))"
-                )
+                try:
+                    await expect(page.locator("body")).to_have_text(
+                        re.compile(r"\S.{14,}", re.S),
+                        use_inner_text=True,
+                        timeout=min(5000, self.cfg.request_timeout_ms),
+                    )
+                except AssertionError as exc:
+                    raise BrowserTimeout("Page body did not render") from exc
                 return url, await page.content(), status
             finally:
                 await page.close()
@@ -210,7 +223,10 @@ class Browser:
             await self.context.route_web_socket("**/*", lambda ws: ws.close())
             yield self.fetch
         finally:
-            await self.context.close()
+            try:
+                await self.context.unroute_all(behavior="ignoreErrors")
+            finally:
+                await self.context.close()
 
 
 @asynccontextmanager

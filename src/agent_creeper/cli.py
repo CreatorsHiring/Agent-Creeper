@@ -17,7 +17,11 @@ def main():
         "--domains", nargs="+", help="Company domains in desired output order"
     )
     group.add_argument("--input", type=Path, help="JSON array of domains")
-    p.add_argument("--output", dest="output_file", help="Destination JSON path")
+    p.add_argument(
+        "--output",
+        dest="output_file",
+        help="Exact destination path (replaces existing file). Default: output/company_data_YYYYMMDD_HHMMSS.json",
+    )
     p.add_argument("--model", dest="llm_model", help="LiteLLM provider/model")
     p.add_argument(
         "--max-pages",
@@ -44,7 +48,11 @@ def main():
             or not all(isinstance(v, str) for v in domains)
         ):
             p.error("Expected a nonempty JSON array of strings")
-        if args.input and args.input.resolve() == Path(cfg.output_file).resolve():
+        if (
+            args.input
+            and cfg.output_file
+            and args.input.resolve() == Path(cfg.output_file).resolve()
+        ):
             p.error("Choose a separate output file")
     except OSError, ValueError:
         p.error("Check input JSON, model, log level and numeric limits")

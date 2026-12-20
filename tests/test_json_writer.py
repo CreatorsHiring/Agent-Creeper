@@ -37,3 +37,24 @@ async def test_checkpoint(tmp_path, monkeypatch):
     assert len(records) == 2 and records[0].metadata.failed == 1
     assert records[-1].companies[0].domain == "example.org"
     assert records[-1].metadata.failed == 2 and list(path.parent.iterdir()) == [path]
+
+
+def test_timestamped_paths(tmp_path, monkeypatch):
+    from datetime import datetime
+
+    from agent_creeper.utils import json_writer
+
+    class FixedClock:
+        @staticmethod
+        def now():
+            return datetime(2026, 12, 20, 9, 5, 3)
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(json_writer, "datetime", FixedClock)
+    first = json_writer.output_path(Config().output_file)
+    first.write_text("previous")
+    second = json_writer.output_path(None)
+    assert first == tmp_path / "output/company_data_20261220_090503.json"
+    assert second.name == "company_data_20261220_090503_1.json"
+    assert first.read_text() == "previous"
+    assert json_writer.output_path("custom.json") == tmp_path / "custom.json"

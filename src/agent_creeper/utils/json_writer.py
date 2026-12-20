@@ -1,8 +1,27 @@
 import os
 import tempfile
+from datetime import datetime
+from itertools import count
 from pathlib import Path
 
 from ..schemas import Batch
+
+
+def output_path(override: str | None) -> Path:
+    """Reserve one local-time filename per batch, including concurrent starts."""
+    if override is not None:
+        return Path(override).resolve()
+    directory = Path("output").resolve()
+    directory.mkdir(parents=True, exist_ok=True)
+    stem = datetime.now().strftime("company_data_%Y%m%d_%H%M%S")
+    for index in count():
+        suffix = f"_{index}" if index else ""
+        path = directory / f"{stem}{suffix}.json"
+        try:
+            path.touch(exist_ok=False)
+        except FileExistsError:
+            continue
+        return path
 
 
 def write(path: Path, batch: Batch):

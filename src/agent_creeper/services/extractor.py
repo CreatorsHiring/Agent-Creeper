@@ -5,16 +5,23 @@ from ..schemas import Audience, Contact, Extraction, Member
 from ..tools.preprocessor import context
 from ..utils.url_utils import official
 
+PLACE = r"[A-Z][\w'-]*(?: [A-Z][\w'-]*)*(?:, [A-Z][\w'-]*(?: [A-Z][\w'-]*)*){0,2}"
+LOCATION = re.compile(
+    rf"(?P<place>{PLACE}(?: (?:and|&) {PLACE})?)(?=[.\n;|]|$| and |, [a-z]| as well as | \[\.\.\.\])"
+)
+
 
 def headquarters(result, docs):
-    """Accept explicit company statements even when model calls are unavailable."""
+    """Prefer company statements and reconcile city-only and qualified mentions."""
     if result.company_headquarters:
         return
     label = re.escape(result.company_name or result.domain.split(".")[0])
-    pattern = re.compile(
-        rf"(?i:\b{label} (?:is headquartered in|has its headquarters in) )"
-        r"([A-Z][\w'-]*(?: [A-Z][\w'-]*)*(?:, [A-Z][\w'-]*(?: [A-Z][\w'-]*)*){0,2})"
-        r"(?=[.\n;]|$| and |, where )"
+    statement = re.compile(
+        rf"\b{label}\s+(?:is (?:dual-)?headquartered in|has (?:its |dual |two |its global )?headquarters in)\s+",
+        re.I,
+    )
+    field = re.compile(
+        r"(?im)^(?:[-*#| ]+)?(?:global |corporate )?(?:headquarters|HQ)(?:\s*[:|]\s*|[ \t]*\n[ \t]*)"
     )
     for first_party in (True, False):
         candidates = {}
@@ -23,12 +30,35 @@ def headquarters(result, docs):
                 doc.url, "linkedin.com"
             ):
                 continue
-            for match in pattern.finditer(doc.text):
-                candidates[match[1]] = doc.url
+            text = doc.text.replace("**", "")
+            markers = list(statement.finditer(text))
+            if (
+                re.search(rf"\b{label}\b", doc.title, re.I)
+                or result.domain in text[:250].lower()
+            ):
+                markers.extend(field.finditer(text))
+            for marker in markers:
+                found = LOCATION.match(text, marker.end())
+                if not found:
+                    continue
+                place = found["place"]
+                if re.match(
+                    r"(?i)^(global|remote|worldwide|distributed|unknown)\b", place
+                ):
+                    continue
+                cities = tuple(
+                    part.split(",")[0].casefold()
+                    for part in re.split(r" (?:and|&) ", place)
+                )
+                if len(cities) == 1 and "dual" in marker[0].lower():
+                    continue
+                candidates.setdefault(cities, []).append((place, doc.url))
         if candidates:
+            # Separate branch offices must never be combined into invented dual HQs.
             if len(candidates) == 1:
+                values = next(iter(candidates.values()))
                 result.company_headquarters, result.source_urls.company_headquarters = (
-                    next(iter(candidates.items()))
+                    max(values, key=lambda pair: len(pair[0]))
                 )
             return
 
@@ -99,11 +129,25 @@ async def extract(result, docs, llm, cfg):
         return
     data = await llm.generate(SYSTEM, result.domain + "\n" + text, Extraction)
 
-    def supported(fact):
+    def plain(value):
+        # Markdown formatting and typographic apostrophes can differ across pages.
+        return " ".join(re.sub(r"[*#`]", "", value.replace("\u2019", "'")).split())
+
+    def supported(fact, *, sentences=False):
         return fact and any(
             d.url == fact.source_url
             and not official(d.url, "linkedin.com")
-            and " ".join(fact.quote.split()) in " ".join(d.text.split())
+            and plain(fact.quote)
+            and (
+                plain(fact.quote) in plain(d.text)
+                or (
+                    sentences
+                    and all(
+                        len(piece) > 15 and piece in plain(d.text)
+                        for piece in re.split(r"(?<=[.!?])\s+", plain(fact.quote))
+                    )
+                )
+            )
             and (
                 official(d.url, result.domain)
                 or result.domain.split(".")[0] in d.text.lower()
@@ -135,7 +179,7 @@ async def extract(result, docs, llm, cfg):
     overview = data.company_overview
     if (
         not result.company_overview
-        and supported(overview)
+        and supported(overview, sentences=True)
         and not overview.inferred
         and len(re.findall(r"[.!?](?:\s|$)", overview.value)) == 2
     ):
@@ -153,10 +197,18 @@ async def extract(result, docs, llm, cfg):
             )
             result.source_urls.target_audience[f.value] = f.source_url
     for p in data.leadership:
+        official_card = any(
+            d.url == p.source_url
+            and d.status == 200
+            and official(d.url, result.domain)
+            and any(p.name in t and p.role in t for t in d.profiles.values())
+            for d in docs
+        )
         if (
             supported(p)
             and (
-                result.domain.split(".")[0] in p.quote.lower()
+                official_card
+                or result.domain.split(".")[0] in p.quote.lower()
                 or any(
                     word in p.source_url.lower().split("/", 3)[-1]
                     for word in ("/team", "about", "company", "leadership")
@@ -164,6 +216,21 @@ async def extract(result, docs, llm, cfg):
             )
             and p.name.lower() in p.quote.lower()
             and supported_role(p)
-            and all(m.name.lower() != p.name.lower() for m in result.leadership)
         ):
-            result.leadership.append(Member(**p.model_dump()))
+            existing = next(
+                (
+                    m
+                    for m in result.leadership
+                    if m.name.casefold() == p.name.casefold()
+                ),
+                None,
+            )
+            if not existing:
+                result.leadership.append(Member(**p.model_dump()))
+            elif "founder" in p.role.lower() and "founder" not in existing.role.lower():
+                existing.role += (
+                    " and Co-founder"
+                    if re.search(r"\bco[- ]?founder", p.role, re.I)
+                    else " and Founder"
+                )
+                existing.quote += " " + p.quote
