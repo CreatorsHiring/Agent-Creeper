@@ -1,0 +1,35 @@
+[project]
+name = "agent-creeper"
+version = "0.1.0"
+description = "Evidence-based company research CLI"
+readme = "README.md"
+authors = [
+    { name = "Akash", email = "akashbojja3@gmail.com" }
+]
+requires-python = "==3.14.8"
+dependencies = [
+    "beautifulsoup4>=4.15.0",
+    "langgraph>=1.3.5",
+    "litellm>=1.114.2",
+    "playwright>=1.66.1",
+    "pydantic>=2.14.4",
+    "python-dotenv>=1.2.4",
+    "rapidfuzz>=4.0.1",
+    "tavily-python>=0.8.5",
+    "tenacity>=9.2.1",
+    "trafilatura>=2.4.0",
+]
+
+[project.scripts]
+agent-creeper = "agent_creeper.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.12.21,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.8",
+]
