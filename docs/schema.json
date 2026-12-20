@@ -1,0 +1,500 @@
+{
+  "$defs": {
+    "Company": {
+      "additionalProperties": false,
+      "properties": {
+        "domain": {
+          "title": "Domain",
+          "type": "string"
+        },
+        "company_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Company Name"
+        },
+        "status": {
+          "default": "failed",
+          "enum": [
+            "failed",
+            "partial",
+            "success"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "company_overview": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Company Overview"
+        },
+        "company_overview_source_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Company Overview Source Url"
+        },
+        "target_audience": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Target Audience",
+          "type": "array"
+        },
+        "target_audience_source_urls": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Target Audience Source Urls",
+          "type": "array"
+        },
+        "inferred_audience": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Inferred Audience",
+          "type": "array"
+        },
+        "contact_points": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Contact"
+          },
+          "title": "Contact Points",
+          "type": "array"
+        },
+        "leadership": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Member"
+          },
+          "title": "Leadership",
+          "type": "array"
+        },
+        "data_confidence_score": {
+          "default": 0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Data Confidence Score",
+          "type": "number"
+        },
+        "sources": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Sources",
+          "type": "array"
+        },
+        "missing_fields": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Missing Fields",
+          "type": "array"
+        },
+        "metrics": {
+          "$ref": "#/$defs/Metrics",
+          "default": {
+            "pages_attempted": 0,
+            "pages_crawled": 0,
+            "search_queries": 0,
+            "llm_calls": 0,
+            "input_tokens": null,
+            "output_tokens": null,
+            "estimated_cost_usd": null,
+            "execution_time_seconds": 0.0,
+            "raw_html_bytes": 0,
+            "cleaned_text_bytes": 0,
+            "estimated_context_reduction": null,
+            "models_used": []
+          }
+        },
+        "errors": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Error"
+          },
+          "title": "Errors",
+          "type": "array"
+        }
+      },
+      "required": [
+        "domain"
+      ],
+      "title": "Company",
+      "type": "object"
+    },
+    "Contact": {
+      "additionalProperties": false,
+      "properties": {
+        "email": {
+          "minLength": 1,
+          "title": "Email",
+          "type": "string"
+        },
+        "purpose": {
+          "minLength": 1,
+          "title": "Purpose",
+          "type": "string"
+        },
+        "source_url": {
+          "minLength": 1,
+          "title": "Source Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "email",
+        "purpose",
+        "source_url"
+      ],
+      "title": "Contact",
+      "type": "object"
+    },
+    "Error": {
+      "additionalProperties": false,
+      "properties": {
+        "stage": {
+          "title": "Stage",
+          "type": "string"
+        },
+        "error_type": {
+          "title": "Error Type",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        }
+      },
+      "required": [
+        "stage",
+        "error_type",
+        "message"
+      ],
+      "title": "Error",
+      "type": "object"
+    },
+    "Member": {
+      "additionalProperties": false,
+      "properties": {
+        "source_url": {
+          "minLength": 1,
+          "title": "Source Url",
+          "type": "string"
+        },
+        "quote": {
+          "minLength": 1,
+          "title": "Quote",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "role": {
+          "minLength": 1,
+          "title": "Role",
+          "type": "string"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Location"
+        },
+        "industry": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Industry"
+        },
+        "linkedin_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Linkedin Url"
+        },
+        "linkedin_verification": {
+          "$ref": "#/$defs/Verification",
+          "default": {
+            "status": "not_found",
+            "identity_match_score": null,
+            "source_urls": []
+          }
+        }
+      },
+      "required": [
+        "source_url",
+        "quote",
+        "name",
+        "role"
+      ],
+      "title": "Member",
+      "type": "object"
+    },
+    "Metadata": {
+      "additionalProperties": false,
+      "properties": {
+        "total_domains": {
+          "title": "Total Domains",
+          "type": "integer"
+        },
+        "successful": {
+          "title": "Successful",
+          "type": "integer"
+        },
+        "partial": {
+          "title": "Partial",
+          "type": "integer"
+        },
+        "failed": {
+          "title": "Failed",
+          "type": "integer"
+        },
+        "llm_provider": {
+          "title": "Llm Provider",
+          "type": "string"
+        },
+        "llm_model": {
+          "title": "Llm Model",
+          "type": "string"
+        },
+        "total_execution_time_seconds": {
+          "title": "Total Execution Time Seconds",
+          "type": "number"
+        },
+        "illustrative": {
+          "default": false,
+          "title": "Illustrative",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "total_domains",
+        "successful",
+        "partial",
+        "failed",
+        "llm_provider",
+        "llm_model",
+        "total_execution_time_seconds"
+      ],
+      "title": "Metadata",
+      "type": "object"
+    },
+    "Metrics": {
+      "additionalProperties": false,
+      "properties": {
+        "pages_attempted": {
+          "default": 0,
+          "title": "Pages Attempted",
+          "type": "integer"
+        },
+        "pages_crawled": {
+          "default": 0,
+          "title": "Pages Crawled",
+          "type": "integer"
+        },
+        "search_queries": {
+          "default": 0,
+          "title": "Search Queries",
+          "type": "integer"
+        },
+        "llm_calls": {
+          "default": 0,
+          "title": "Llm Calls",
+          "type": "integer"
+        },
+        "input_tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Input Tokens"
+        },
+        "output_tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Output Tokens"
+        },
+        "estimated_cost_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Estimated Cost Usd"
+        },
+        "execution_time_seconds": {
+          "default": 0,
+          "title": "Execution Time Seconds",
+          "type": "number"
+        },
+        "raw_html_bytes": {
+          "default": 0,
+          "title": "Raw Html Bytes",
+          "type": "integer"
+        },
+        "cleaned_text_bytes": {
+          "default": 0,
+          "title": "Cleaned Text Bytes",
+          "type": "integer"
+        },
+        "estimated_context_reduction": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Estimated Context Reduction"
+        },
+        "models_used": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Models Used",
+          "type": "array"
+        }
+      },
+      "title": "Metrics",
+      "type": "object"
+    },
+    "Verification": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "default": "not_found",
+          "enum": [
+            "verified",
+            "ambiguous",
+            "unverified",
+            "not_found"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "identity_match_score": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Identity Match Score"
+        },
+        "source_urls": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Urls",
+          "type": "array"
+        }
+      },
+      "title": "Verification",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "metadata": {
+      "$ref": "#/$defs/Metadata"
+    },
+    "companies": {
+      "items": {
+        "$ref": "#/$defs/Company"
+      },
+      "title": "Companies",
+      "type": "array"
+    }
+  },
+  "required": [
+    "metadata",
+    "companies"
+  ],
+  "title": "Batch",
+  "type": "object"
+}

@@ -1,0 +1,43 @@
+from types import SimpleNamespace as NS
+
+import pytest
+from pydantic import ValidationError
+
+from agent_creeper.config import Config
+from agent_creeper.llm.client import LLMService
+from agent_creeper.schemas import Company, Extraction
+
+
+def test_schema():
+    with pytest.raises(ValidationError):
+        Extraction.model_validate({})
+    with pytest.raises(ValidationError):
+        Company(domain="a", data_confidence_score=2)
+
+
+@pytest.mark.asyncio
+async def test_budget(monkeypatch):
+    import litellm
+
+    async def mock(**kw):
+        assert kw["response_format"] is Extraction and not kw["num_retries"]
+        return NS(
+            usage=NS(prompt_tokens=5, completion_tokens=3),
+            choices=[
+                NS(
+                    message=NS(
+                        content='{"company_name":null,"company_overview":null,"target_audience":[],"leadership":[]}'
+                    )
+                )
+            ],
+        )
+
+    monkeypatch.setattr(litellm, "acompletion", mock)
+    monkeypatch.setattr(litellm, "completion_cost", lambda **kw: 0.01)
+    llm = LLMService(
+        Config(max_llm_calls=1, gemini_api_key="test"), Company(domain="example.org")
+    )
+    assert isinstance(await llm.generate("a", "b", Extraction), Extraction)
+    with pytest.raises(RuntimeError):
+        await llm.generate("a", "b")
+    assert llm.metrics.input_tokens == 5 and llm.metrics.llm_calls == 1

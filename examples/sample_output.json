@@ -1,0 +1,50 @@
+{
+  "metadata": {
+    "total_domains": 1,
+    "successful": 0,
+    "partial": 0,
+    "failed": 1,
+    "llm_provider": "gemini",
+    "llm_model": "gemini/gemini-3.1-flash-lite",
+    "total_execution_time_seconds": 0.0,
+    "illustrative": true
+  },
+  "companies": [
+    {
+      "domain": "example.org",
+      "company_name": null,
+      "status": "failed",
+      "company_overview": null,
+      "company_overview_source_url": null,
+      "target_audience": [],
+      "target_audience_source_urls": [],
+      "inferred_audience": [],
+      "contact_points": [],
+      "leadership": [],
+      "data_confidence_score": 0.0,
+      "sources": [],
+      "missing_fields": [
+        "company_name",
+        "company_overview",
+        "target_audience",
+        "contact_points",
+        "leadership"
+      ],
+      "metrics": {
+        "pages_attempted": 0,
+        "pages_crawled": 0,
+        "search_queries": 0,
+        "llm_calls": 0,
+        "input_tokens": null,
+        "output_tokens": null,
+        "estimated_cost_usd": null,
+        "execution_time_seconds": 0.0,
+        "raw_html_bytes": 0,
+        "cleaned_text_bytes": 0,
+        "estimated_context_reduction": null,
+        "models_used": []
+      },
+      "errors": []
+    }
+  ]
+}
